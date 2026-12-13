@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#6b9b78"><link rel="manifest" href="manifest.webmanifest">
+<title>My Home Manager</title>
+<style>
+:root{font-family:-apple-system,BlinkMacSystemFont,"Hiragino Kaku Gothic ProN",sans-serif;color:#26352b;background:#f5f8f4}
+body{margin:0}header{background:#6b9b78;color:white;padding:22px 18px}h1{font-size:22px;margin:0 0 5px}
+nav{display:flex;gap:6px;overflow:auto;padding:10px;background:white;position:sticky;top:0}
+nav button,.btn{border:0;border-radius:12px;padding:10px 13px;background:#e7efe8;color:#284532;font-weight:600}
+nav button.active,.btn.primary{background:#6b9b78;color:white}
+main{padding:14px;max-width:760px;margin:auto}.panel{background:white;border-radius:16px;padding:15px;margin:12px 0;box-shadow:0 2px 10px #1c40200c}
+h2{font-size:18px;margin:0 0 12px}label{display:block;font-size:13px;margin:10px 0 4px;color:#526257}
+input,select,textarea{box-sizing:border-box;width:100%;padding:11px;border:1px solid #d8e1d8;border-radius:10px;background:#fff;font:inherit}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}.item{border-top:1px solid #edf1ed;padding:10px 0;display:flex;justify-content:space-between;gap:8px}
+.small{font-size:12px;color:#718075}.actions{display:flex;gap:6px;flex-wrap:wrap}.actions button{font-size:12px;padding:7px 9px}
+.hidden{display:none}.empty{color:#849087;text-align:center;padding:18px}
+</style></head>
+<body>
+<header><h1>My Home Manager 🏡</h1><div>おうちの在庫・冷凍弁当・お買い物・家計を管理</div></header>
+<nav id="tabs">
+<button class="active" data-tab="stock">在庫</button><button data-tab="freezer">冷凍弁当</button><button data-tab="purchases">購入履歴</button><button data-tab="shopping">買い物リスト</button><button data-tab="backup">バックアップ</button>
+</nav>
+<main>
+<section id="stock">
+<div class="panel"><h2>在庫を追加</h2><div class="row"><div><label>品名</label><input id="sname" placeholder="例：白菜"></div><div><label>カテゴリー</label><select id="scat"><option>食材</option><option>調味料</option><option>日用品</option><option>その他</option></select></div></div>
+<div class="row"><div><label>数量</label><input id="sqty" placeholder="例：1玉 / 2袋"></div><div><label>保管場所</label><select id="sloc"><option>冷蔵</option><option>冷凍</option><option>常温</option></select></div></div>
+<label>賞味・消費期限</label><input id="sexp" type="date"><button class="btn primary" onclick="addStock()">在庫に追加</button></div>
+<div class="panel"><h2>在庫一覧</h2><div id="stocklist"></div></div>
+</section>
+<section id="freezer" class="hidden"><div class="panel"><h2>冷凍弁当・作り置き</h2><label>メニュー名</label><input id="fname" placeholder="例：鶏そぼろ弁当"><label>内容・おかず</label><textarea id="fdetail" rows="2"></textarea><div class="row"><div><label>作った数</label><input id="fqty" type="number" min="1" value="1"></div><div><label>1食あたりの金額（円）</label><input id="fcost" type="number" min="0"></div></div><button class="btn primary" onclick="addFreezer()">登録</button></div><div class="panel"><h2>冷凍庫の中</h2><div id="freezerlist"></div></div></section>
+<section id="purchases" class="hidden"><div class="panel"><h2>購入履歴を追加</h2><div class="row"><div><label>日付</label><input id="pdate" type="date"></div><div><label>合計金額（円）</label><input id="pamount" type="number"></div></div><label>お店</label><input id="pstore" placeholder="例：スーパー"><div class="row"><div><label>カテゴリー</label><select id="pcat"><option>食費</option><option>日用品</option><option>その他</option></select></div><div><label>支払方法</label><select id="ppay"><option>現金</option><option>クレジットカード</option><option>デビットカード</option><option>電子マネー</option><option>QR決済</option><option>口座引落</option><option>その他</option></select></div></div><button class="btn primary" onclick="addPurchase()">購入を記録</button></div><div class="panel"><h2>購入履歴</h2><div id="purchaselist"></div><h2>今月の合計</h2><strong id="monthtotal">¥0</strong></div></section>
+<section id="shopping" class="hidden"><div class="panel"><h2>買い物リスト</h2><label>買うもの</label><input id="bname" placeholder="例：卵"><button class="btn primary" onclick="addBuy()">追加</button><div id="buylist"></div></div></section>
+<section id="backup" class="hidden"><div class="panel"><h2>データのバックアップ</h2><p class="small">データはこの端末のブラウザ内に保存されます。機種変更やブラウザのデータ削除に備えて、定期的に保存してください。</p><button class="btn primary" onclick="backup()">バックアップを書き出す</button><label>バックアップを読み込む</label><input type="file" id="restorefile" accept="application/json" onchange="restore(event)"></div></section>
+</main>
+<script>
+const KEY='myHomeManager_v1';let db=JSON.parse(localStorage.getItem(KEY)||'{"stock":[],"freezer":[],"purchases":[],"buy":[]}');
+const save=()=>{localStorage.setItem(KEY,JSON.stringify(db));render()};
+const val=id=>document.getElementById(id).value;
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('active',x===b));document.querySelectorAll('main section').forEach(s=>s.classList.toggle('hidden',s.id!==b.dataset.tab))});
+function addStock(){if(!val('sname').trim())return alert('品名を入力してね');db.stock.push({name:val('sname'),cat:val('scat'),qty:val('sqty'),loc:val('sloc'),exp:val('sexp')});['sname','sqty','sexp'].forEach(x=>document.getElementById(x).value='');save()}
+function addFreezer(){if(!val('fname').trim())return alert('メニュー名を入力してね');db.freezer.push({name:val('fname'),detail:val('fdetail'),qty:Math.max(1,+val('fqty')||1),cost:+val('fcost')||0});['fname','fdetail'].forEach(x=>document.getElementById(x).value='');save()}
+function addPurchase(){if(!val('pamount'))return alert('金額を入力してね');db.purchases.unshift({date:val('pdate')||new Date().toISOString().slice(0,10),amount:+val('pamount'),store:val('pstore'),cat:val('pcat'),pay:val('ppay')});save()}
+function addBuy(){if(!val('bname').trim())return;db.buy.push({name:val('bname'),done:false});document.getElementById('bname').value='';save()}
+function del(type,i){db[type].splice(i,1);save()}
+function editStock(i){let x=db.stock[i],n=prompt('品名',x.name);if(n===null)return;x.name=n;x.qty=prompt('数量',x.qty)??x.qty;x.exp=prompt('期限（YYYY-MM-DD）',x.exp)??x.exp;save()}
+function eat(i){if(db.freezer[i].qty>0)db.freezer[i].qty--;if(!db.freezer[i].qty)db.freezer.splice(i,1);save()}
+function render(){
+document.getElementById('stocklist').innerHTML=db.stock.map((x,i)=>`<div class="item"><div><b>${esc(x.name)}</b><div class="small">${esc(x.cat)}・${esc(x.qty)}・${esc(x.loc)} ${x.exp?'・期限 '+esc(x.exp):''}</div></div><div class="actions"><button onclick="editStock(${i})">編集</button><button onclick="del('stock',${i})">削除</button></div></div>`).join('')||'<div class="empty">在庫はまだありません</div>';
+document.getElementById('freezerlist').innerHTML=db.freezer.map((x,i)=>`<div class="item"><div><b>${esc(x.name)} × ${x.qty}</b><div class="small">${esc(x.detail)}・1食 ¥${x.cost}</div></div><div class="actions"><button onclick="eat(${i})">1食食べた</button><button onclick="del('freezer',${i})">削除</button></div></div>`).join('')||'<div class="empty">登録はまだありません</div>';
+document.getElementById('purchaselist').innerHTML=db.purchases.map((x,i)=>`<div class="item"><div><b>¥${x.amount.toLocaleString()} ・ ${esc(x.store||'店名未入力')}</b><div class="small">${esc(x.date)}・${esc(x.cat)}・${esc(x.pay)}</div></div><button onclick="del('purchases',${i})">削除</button></div>`).join('')||'<div class="empty">購入履歴はまだありません</div>';
+let m=new Date().toISOString().slice(0,7);document.getElementById('monthtotal').textContent='¥'+db.purchases.filter(x=>x.date.startsWith(m)).reduce((a,x)=>a+x.amount,0).toLocaleString();
+document.getElementById('buylist').innerHTML=db.buy.map((x,i)=>`<div class="item"><label><input type="checkbox" ${x.done?'checked':''} onchange="db.buy[${i}].done=this.checked;save()" style="width:auto"> ${esc(x.name)}</label><button onclick="del('buy',${i})">削除</button></div>`).join('')||'<div class="empty">リストは空です</div>';
+}
+function backup(){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(db,null,2)],{type:'application/json'}));a.download='my-home-manager-backup.json';a.click();URL.revokeObjectURL(a.href)}
+function restore(e){let f=e.target.files[0];if(!f)return;let r=new FileReader();r.onload=()=>{try{db=JSON.parse(r.result);save();alert('復元しました')}catch{alert('ファイルを読み込めませんでした')}};r.readAsText(f)}
+document.getElementById('pdate').value=new Date().toISOString().slice(0,10);render();
+if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+</script></body></html>
